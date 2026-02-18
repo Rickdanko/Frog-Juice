@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Frog Juice — 2 Player</title>
+  <style>
+    :root { --bg:#0b0f0c; --panel:#111915; --panel2:#0f1411; --text:#e9f5ee; --muted:#a8c0b3; --accent:#76f2b1; --danger:#ff6b6b; }
+    *{ box-sizing:border-box; }
+    body{ margin:0; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      background: radial-gradient(1200px 800px at 30% 20%, #13261e 0%, var(--bg) 60%);
+      color: var(--text); }
+    header{ padding:16px 18px; border-bottom:1px solid #1d2a23; background: rgba(8,12,10,.7); backdrop-filter: blur(6px); position:sticky; top:0; z-index:5; }
+    header h1{ margin:0; font-size:18px; letter-spacing:.5px; }
+    header .sub{ margin-top:6px; color:var(--muted); font-size:12px; display:flex; gap:12px; flex-wrap:wrap; }
+    main{ padding:16px; max-width:1200px; margin:0 auto; }
+    .grid{ display:grid; grid-template-columns: 1.2fr .8fr; gap:14px; }
+    @media (max-width: 980px){ .grid{ grid-template-columns:1fr; } }
+
+    .panel{ background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+      border:1px solid #1b2a22; border-radius:16px; padding:14px; box-shadow: 0 12px 30px rgba(0,0,0,.35); }
+    .panel h2{ margin:0 0 10px; font-size:14px; color:#cfe7da; letter-spacing:.4px; display:flex; justify-content:space-between; align-items:center; }
+    .tiny{ font-size:11px; color:var(--muted); }
+
+    .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .row.space{ justify-content:space-between; }
+    button{
+      border:1px solid #274034;
+      background: linear-gradient(180deg, rgba(118,242,177,.18), rgba(118,242,177,.06));
+      color: var(--text);
+      padding:10px 12px; border-radius:12px;
+      cursor:pointer; font-weight:700; font-size:12px;
+      transition: transform .06s ease, opacity .12s ease, border-color .12s ease;
+      user-select:none;
+    }
+    button:hover{ transform: translateY(-1px); border-color:#3d6b56; }
+    button:disabled{ opacity:.35; cursor:not-allowed; transform:none; }
+    .danger{ border-color:#4a2626; background: linear-gradient(180deg, rgba(255,107,107,.22), rgba(255,107,107,.07)); }
+    .ghost{ background: transparent; border-color:#243028; }
+    .pill{ display:inline-flex; gap:8px; align-items:center; border:1px solid #1b2a22; padding:6px 10px; border-radius:999px; background: rgba(0,0,0,.16); color:var(--muted); font-size:12px; }
+
+    .cards{ display:flex; flex-wrap:wrap; gap:10px; align-items:stretch; }
+    .card{
+      width: 140px; min-height: 86px;
+      border:1px solid #22352c;
+      border-radius:14px; padding:10px;
+      background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(0,0,0,.12));
+      box-shadow: 0 10px 20px rgba(0,0,0,.25);
+      position:relative;
+      cursor:pointer;
+    }
+    .card:hover{ border-color:#3d6b56; }
+    .card.selected{ outline: 2px solid var(--accent); box-shadow: 0 0 0 6px rgba(118,242,177,.10), 0 12px 28px rgba(0,0,0,.35); }
+    .badge{ position:absolute; top:8px; left:8px; font-size:12px; font-weight:900; color:#d7f7e7; }
+    .badge.power{ left:auto; right:8px; color:#ffd27d; }
+    .name{ margin-top:18px; font-weight:900; font-size:12px; letter-spacing:.3px; }
+    .meta{ margin-top:6px; font-size:11px; color:var(--muted); line-height:1.2; }
+    .hint{ color: var(--muted); font-size:12px; line-height:1.4; }
+    .log{ font-size:12px; line-height:1.35; color:#d5e8dd; max-height:240px; overflow:auto; padding-right:6px; }
+    .log p{ margin:0 0 8px; }
+    .divider{ height:1px; background:#1b2a22; margin:12px 0; }
+
+    .spellBox{ display:grid; gap:10px; }
+    details{ border:1px solid #1b2a22; border-radius:14px; padding:10px; background: rgba(0,0,0,.14); }
+    summary{ cursor:pointer; font-weight:900; font-size:12px; }
+    .spellReq{ margin-top:8px; color:var(--muted); font-size:12px; }
+    .spellProg{ margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; }
+    .chip{ border:1px solid #26392f; background: rgba(118,242,177,.10); padding:4px 8px; border-radius:999px; font-size:11px; }
+    .chip.miss{ background: rgba(255,255,255,.04); color:var(--muted); }
+    .toast{
+      position:fixed; bottom:12px; left:50%; transform:translateX(-50%);
+      background:#0a120e; border:1px solid #1b2a22; border-radius:14px;
+      padding:10px 12px; max-width: min(720px, calc(100vw - 24px));
+      box-shadow:0 18px 40px rgba(0,0,0,.45); display:none;
+      z-index:50; font-size:12px; color:#e7f7ee;
+    }
+    .toast strong{ color:var(--accent); }
+    .kbd{ border:1px solid #1b2a22; border-bottom-color:#101a14; border-radius:8px; padding:2px 6px; background:#0b120e; color:var(--muted); font-size:11px; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Frog Juice (2-Player Hot-Seat)</h1>
+  <div class="sub" id="topline"></div>
+</header>
+
+<main>
+  <div class="grid">
+
+    <section class="panel">
+      <h2>
+        <span>Center</span>
+        <span class="tiny" id="centerHint"></span>
+      </h2>
+      <div class="cards" id="centerCards"></div>
+
+      <div class="divider"></div>
+
+      <h2>
+        <span>Your Hand</span>
+        <span class="tiny">Select cards, then use an action</span>
+      </h2>
+      <div class="cards" id="handCards"></div>
+
+      <div class="divider"></div>
+
+      <div class="row">
+        <button id="btnCapture">Capture</button>
+        <button id="btnWitch">Witch (Sweep)</button>
+        <button id="btnSpell">Play Spell</button>
+        <button id="btnBlackCat">Black Cat</button>
+        <button id="btnPass" class="ghost">Pass</button>
+        <button id="btnWitchWash" class="danger">Witch Wash (Any time)</button>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <button id="btnAddToSpell" class="ghost">Add to existing spell (extra)</button>
+        <button id="btnDiscard" class="danger">Discard to end turn</button>
+        <span class="pill" id="phasePill"></span>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="row space">
+        <div class="hint" id="turnHint"></div>
+        <div class="row">
+          <button id="btnNew" class="ghost">New Game</button>
+          <button id="btnScore">Score / End Game</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <h2>
+        <span>Game State</span>
+        <span class="tiny">P1 & P2 piles + spells + log</span>
+      </h2>
+
+      <div class="row" style="margin-bottom:10px;">
+        <span class="pill"><strong>Draw pile:</strong> <span id="drawCount"></span></span>
+        <span class="pill"><strong>Discard/Center:</strong> <span id="centerCount"></span></span>
+      </div>
+
+      <div class="row" style="margin-bottom:10px;">
+        <span class="pill" id="p1Stats"></span>
+        <span class="pill" id="p2Stats"></span>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="spellBox" id="spellBox"></div>
+
+      <div class="divider"></div>
+
+      <h2><span>Log</span><span class="tiny"><span class="kbd">Tip</span> Click cards to select</span></h2>
+      <div class="log" id="log"></div>
+    </aside>
+
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/** ======= Card definitions (59 total) =======
+ * Ingredients (44): 1-11 (except Frog Juice), 4 each = 40; plus Fair Maid(2), Prince(2)
+ * Power (15): Frog Juice x4, Witch x4, Spells x5, Black Cat x1, Witch Wash x1
+ */
+
+const INGREDIENTS = [
+  { key:"shrinking_brew", name:"Shrinking Brew", value:1, type:"ingredient", count:4 },
+  { key:"bats", name:"Bats", value:2, type:"ingredient", count:4 },
+  { key:"toads", name:"Toads", value:3, type:"ingredient", count:4 },
+  { key:"newts", name:"Newts", value:4, type:"ingredient", count:4 },
+  { key:"mice", name:"Mice", value:5, type:"ingredient", count:4 },
+  { key:"toadstools", name:"Toadstools", value:7, type:"ingredient", count:4 },
+  { key:"unicorn", name:"Unicorn", value:8, type:"ingredient", count:4 },
+  { key:"monkey_powder", name:"Monkey Powder", value:9, type:"ingredient", count:4 },
+  { key:"star_moon_dust", name:"Star & Moon Dust", value:10, type:"ingredient", count:4 },
+  { key:"deadly_nightshade", name:"Deadly Nightshade", value:11, type:"ingredient", count:4 },
+  { key:"fair_maid", name:"Fair Maid", value:12, type:"ingredient", count:2 },
+  { key:"prince", name:"Prince", value:12, type:"ingredient", count:2 },
+];
+
+const POWER = [
+  { key:"frog_juice", name:"Frog Juice", value:6, type:"power", subtype:"frog_juice", count:4, rules:"Played like an Ingredient (value 6), but scores as Power (1pt) and goes to Power pile when captured/used." },
+  { key:"witch", name:"Witch", type:"power", subtype:"witch", count:4, rules:"Sweep: take ALL center cards (ingredients + powerless powers) into your piles. Action for your turn." },
+  { key:"black_cat", name:"Black Cat", type:"power", subtype:"black_cat", count:1, rules:"Action: steal 1 Power card from opponent's Power pile. Then Black Cat goes to your Power pile too." },
+  { key:"witch_wash", name:"All Purpose Witch Wash", type:"power", subtype:"witch_wash", count:1, rules:"Extra (any time): 1) capture Witch in center, OR 2) melt a Witch sweep and steal the Witch + swept cards." },
+  // Spells (5)
+  { key:"spell_1", name:"Spell: Bat Unicorn", type:"power", subtype:"spell", count:1, needs:["Bats","Unicorn"], rules:"Action: play spell. Collect one of each needed card from hand, then center, then by asking opponent." },
+  { key:"spell_2", name:"Spell: Monkey Star", type:"power", subtype:"spell", count:1, needs:["Monkey Powder","Star & Moon Dust"], rules:"Action: play spell. Needs Monkey Powder + Star & Moon Dust." },
+  { key:"spell_3", name:"Spell: Frog Brew Prince", type:"power", subtype:"spell", count:1, needs:["Frog Juice","Shrinking Brew","Prince"], rules:"Action: play spell. Needs Frog Juice + Shrinking Brew + Prince." },
+  { key:"spell_4", name:"Spell: Toad Newt Mouse", type:"power", subtype:"spell", count:1, needs:["Toads","Newts","Mice"], rules:"Action: play spell. Needs Toads + Newts + Mice." },
+  { key:"spell_5", name:"Spell: Nightshade Toadstool", type:"power", subtype:"spell", count:1, needs:["Deadly Nightshade","Toadstools"], rules:"Action: play spell. Needs Deadly Nightshade + Toadstools." },
+];
+
+function buildDeck(){
+  let deck = [];
+  let id = 1;
+  for (const c of INGREDIENTS){
+    for (let i=0;i<c.count;i++){
+      deck.push({ id: id++, ...c });
+    }
+  }
+  for (const c of POWER){
+    for (let i=0;i<c.count;i++){
+      deck.push({ id: id++, ...c });
+    }
+  }
+  // sanity check
+  if (deck.length !== 59) console.warn("Deck size is", deck.length, "expected 59");
+  return deck;
+}
+
+function shuffle(arr){
+  for (let i = arr.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i+1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+const state = {
+  deck: [],
+  center: [],
+  players: [
+    { name:"Player 1", hand:[], ingredientPile:[], powerPile:[], spells:[] },
+    { name:"Player 2", hand:[], ingredientPile:[], powerPile:[], spells:[] },
+  ],
+  dealer: 0,
+  turn: 0,
+  phase: "action", // action | discard
+  actionTaken: false,
+  lastAction: "",
+  pendingSweep: null, // { byPlayer, witchCardId }
+  selected: { hand:new Set(), center:new Set() },
+  log: [],
+};
+
+function log(msg){
+  state.log.unshift({ t: new Date(), msg });
+  renderLog();
+}
+
+function toast(msg){
+  const el = document.getElementById("toast");
+  el.innerHTML = msg;
+  el.style.display = "block";
+  clearTimeout(toast._t);
+  toast._t = setTimeout(()=>{ el.style.display = "none"; }, 2500);
+}
+
+function currentPlayer(){ return state.players[state.turn]; }
+function otherPlayer(){ return state.players[1-state.turn]; }
+
+function resetSelections(){
+  state.selected.hand.clear();
+  state.selected.center.clear();
+}
+
+function startNewGame(){
+  state.deck = shuffle(buildDeck());
+  state.center = [];
+  for (const p of state.players){
+    p.hand = [];
+    p.ingredientPile = [];
+    p.powerPile = [];
+    p.spells = []; // { spellCard, have:Set(names), completed:boolean }
+  }
+  state.turn = (state.dealer + 1) % 2; // left of dealer goes first
+  state.phase = "action";
+  state.actionTaken = false;
+  state.lastAction = "";
+  state.pendingSweep = null;
+  resetSelections();
+  state.log = [];
+  // Deal 4 each
+  for (let r=0;r<4;r++){
+    for (let i=0;i<2;i++) drawCardTo(state.players[i]);
+  }
+  // Center 4 face up (only time from draw pile is laid to center)
+  for (let i=0;i<4;i++){
+    const c = state.deck.pop();
+    if (c) state.center.push(c);
+  }
+  log(`New game. Dealer: ${state.players[state.dealer].name}. ${currentPlayer().name} goes first.`);
+  beginTurn();
+  renderAll();
+}
+
+function drawCardTo(player){
+  const c = state.deck.pop();
+  if (c) player.hand.push(c);
+}
+
+function beginTurn(){
+  // draw up to 4
+  const p = currentPlayer();
+  while (p.hand.length < 4 && state.deck.length > 0){
+    drawCardTo(p);
+  }
+  state.phase = "action";
+  state.actionTaken = false;
+  state.lastAction = "";
+  state.pendingSweep = null;
+  resetSelections();
+  log(`— ${p.name}'s turn. Drew up to 4 (hand: ${p.hand.length}).`);
+  renderAll();
+}
+
+function endTurn(){
+  // must have discarded unless no cards
+  state.turn = 1 - state.turn;
+  beginTurn();
+}
+
+function cardIsPowerlessInCenter(card){
+  // In center:
+  // - Spells, Black Cat, Witch Wash: powerless (only capturable by Witch sweep)
+  // - Witch: powerless but capturable by Witch Wash OR Witch sweep
+  // - Frog Juice: capturable like ingredient (value 6) but goes to power pile
+  if (card.type !== "power") return false;
+  if (card.subtype === "frog_juice") return false;
+  if (card.subtype === "witch") return true;
+  return true;
+}
+
+function moveToPiles(player, cards){
+  // ingredients -> ingredient pile, power -> power pile
+  for (const c of cards){
+    if (c.type === "ingredient") player.ingredientPile.push(c);
+    else if (c.type === "power"){
+      // Frog Juice captured/used goes to power pile too
+      player.powerPile.push(c);
+    }
+  }
+}
+
+function removeCardsByIds(arr, idSet){
+  const ids = new Set([...idSet].map(Number));
+  const removed = [];
+  const kept = [];
+  for (const c of arr){
+    if (ids.has(c.id)) removed.push(c);
+    else kept.push(c);
+  }
+  return { removed, kept };
+}
+
+function sumValues(cards){
+  let s=0;
+  for (const c of cards){
+    if (typeof c.value === "number") s += c.value;
+  }
+  return s;
+}
+
+function canCapture(handSel, centerSel){
+  // Disallow capturing powerless power cards (except Frog Juice via value capture; Witch only via Witch Wash or sweep)
+  for (const c of centerSel){
+    if (c.type === "power" && c.subtype !== "frog_juice"){
+      return { ok:false, why:`${c.name} in the center is powerless — capture it only by Witch sweep (or Witch Wash if it's a Witch).` };
+    }
+  }
+  // Also: you can only capture using ingredient values; spells/witch etc in hand can't be used in capture
+  for (const h of handSel){
+    if (h.type === "power" && h.subtype !== "frog_juice"){
+      return { ok:false, why:`You can’t use ${h.name} as a capture-value card.` };
+    }
+  }
+
+  // Three capture modes:
+  // A) direct match (1 hand, 1 center) equal value
+  if (handSel.length === 1 && centerSel.length === 1){
+    const hv = handSel[0].value, cv = centerSel[0].value;
+    if (typeof hv === "number" && typeof cv === "number" && hv === cv){
+      return { ok:true, mode:"direct", targetValue:hv };
+    }
+  }
+  // B) 1 hand equals sum(center)
+  if (handSel.length === 1 && centerSel.length >= 1){
+    const hv = handSel[0].value;
+    const cv = sumValues(centerSel);
+    if (typeof hv === "number" && hv === cv){
+      return { ok:true, mode:"handEqualsCenterSum", targetValue:hv };
+    }
+  }
+  // C) sum(hand) equals 1 center
+  if (centerSel.length === 1 && handSel.length >= 1){
+    const cv = centerSel[0].value;
+    const hv = sumValues(handSel);
+    if (typeof cv === "number" && hv === cv){
+      return { ok:true, mode:"handSumEqualsCenter", targetValue:cv };
+    }
+  }
+  return { ok:false, why:"Invalid capture. Try: (1) equal values, (2) one hand card equals sum of center cards, or (3) sum of hand cards equals one center card." };
+}
+
+function requireActionPhase(){
+  if (state.phase !== "action") return { ok:false, why:"You already took an action — discard to end your turn." };
+  return { ok:true };
+}
+
+function captureAction(){
+  const phaseOk = requireActionPhase(); if (!phaseOk.ok) return toast(phaseOk.why);
+  const p = currentPlayer();
+  const handSel = p.hand.filter(c => state.selected.hand.has(c.id));
+  const centerSel = state.center.filter(c => state.selected.center.has(c.id));
+  if (handSel.length === 0 || centerSel.length === 0) return toast("Select at least one card from your hand AND one from the center.");
+  const check = canCapture(handSel, centerSel);
+  if (!check.ok) return toast(check.why);
+
+  // Apply capture: remove selected from hand + center, move all captured (both sides) into piles
+  const handRemoved = removeCardsByIds(p.hand, state.selected.hand);
+  const centerRemoved = removeCardsByIds(state.center, state.selected.center);
+  p.hand = handRemoved.kept;
+  state.center = centerRemoved.kept;
+  const captured = [...handRemoved.removed, ...centerRemoved.removed];
+  moveToPiles(p, captured);
+
+  state.phase = "discard";
+  state.actionTaken = true;
+  state.lastAction = "capture";
+  resetSelections();
+  log(`${p.name} captured ${captured.length} card(s) (value target ${check.targetValue}).`);
+  renderAll();
+  toast(`Captured ${captured.length} card(s). Now discard to end turn.`);
+}
+
+function witchSweepAction(){
+  const phaseOk = requireActionPhase(); if (!phaseOk.ok) return toast(phaseOk.why);
+  const p = currentPlayer();
+  // Need a Witch card selected in hand OR any Witch in hand (if none selected, auto use first)
+  const witchInHand = p.hand.find(c => c.type==="power" && c.subtype==="witch");
+  if (!witchInHand) return toast("You don’t have a Witch in hand.");
+
+  // pick selected witch if any
+  let witchCard = p.hand.find(c => state.selected.hand.has(c.id) && c.subtype==="witch");
+  if (!witchCard) witchCard = witchInHand;
+
+  // Opponent may melt with Witch Wash
+  state.pendingSweep = { byPlayer: state.turn, witchCardId: witchCard.id };
+  renderAll();
+
+  const opp = otherPlayer();
+  const oppHasWash = opp.hand.some(c => c.subtype==="witch_wash");
+  if (oppHasWash){
+    toast(`<strong>${opp.name}</strong> can melt this sweep with Witch Wash. If they want, click “Witch Wash (Any time)” on their turn panel now.`);
+    log(`${p.name} attempts a Witch sweep… ${opp.name} may respond with Witch Wash.`);
+    // We'll allow immediate response by temporarily enabling Witch Wash button even off-turn
+    // (implemented in render buttons)
+    return;
+  }
+
+  // no response, resolve sweep
+  resolveSweep(false);
+}
+
+function resolveSweep(melted){
+  const sweep = state.pendingSweep;
+  if (!sweep) return;
+  const byP = state.players[sweep.byPlayer];
+  const opp = state.players[1-sweep.byPlayer];
+
+  // remove witch card from the sweep player's hand (or from wherever if melted?)
+  const witchIdx = byP.hand.findIndex(c => c.id === sweep.witchCardId);
+  let witchCard = null;
+  if (witchIdx >= 0){
+    witchCard = byP.hand.splice(witchIdx,1)[0];
+  } else {
+    // if already moved, ignore
+  }
+
+  const centerCards = state.center.slice();
+  state.center = [];
+
+  if (!melted){
+    // normal sweep: byP gets witch + center cards
+    const gained = [...centerCards, ...(witchCard ? [witchCard] : [])];
+    moveToPiles(byP, gained);
+    state.phase = "discard";
+    state.actionTaken = true;
+    state.lastAction = "witch";
+    log(`${byP.name} swept the center (${centerCards.length} card(s)) with a Witch.`);
+    toast(`Sweep successful. Now discard to end turn.`);
+  } else {
+    // melted: opponent used Witch Wash and steals witch + center + (wash goes to opponent power pile)
+    // consume Witch Wash from opponent's hand
+    const washIdx = opp.hand.findIndex(c => c.subtype==="witch_wash");
+    const washCard = washIdx>=0 ? opp.hand.splice(washIdx,1)[0] : null;
+    const gained = [...centerCards, ...(witchCard ? [witchCard] : []), ...(washCard ? [washCard] : [])];
+    moveToPiles(opp, gained);
+    // Sweeper's turn ends immediately; they must discard (rules: person who played Witch discards as turn is now over)
+    // We'll force discard phase for the sweeper, but they might have 0 cards.
+    state.turn = sweep.byPlayer; // ensure it's still the original player's interface for discard
+    state.phase = "discard";
+    state.actionTaken = true;
+    state.lastAction = "witch_melted";
+    log(`${opp.name} melted the Witch sweep with Witch Wash and stole the Witch + center.`);
+    toast(`Witch Wash! ${opp.name} stole the sweep. ${byP.name} must discard to end turn.`);
+  }
+
+  state.pendingSweep = null;
+  resetSelections();
+  renderAll();
+}
+
+function playBlackCat(){
+  const phaseOk = requireActionPhase(); if (!phaseOk.ok) return toast(phaseOk.why);
+  const p = currentPlayer();
+  const opp = otherPlayer();
+  const catIdx = p.hand.findIndex(c => c.subtype==="black_cat");
+  if (catIdx < 0) return toast("You don’t have the Black Cat.");
+  if (opp.powerPile.length === 0) return toast("Opponent has no Power cards to steal.");
+
+  // Choose which power card to steal (simple prompt list)
+  const options = opp.powerPile.map((c,i)=> `${i+1}. ${c.name}`).join("\n");
+  const pick = prompt(`Choose a Power card to steal from ${opp.name} (enter number):\n${options}`);
+  const n = Number(pick);
+  if (!Number.isFinite(n) || n<1 || n>opp.powerPile.length) return toast("Canceled.");
+  const stolen = opp.powerPile.splice(n-1,1)[0];
+
+  const cat = p.hand.splice(catIdx,1)[0];
+  moveToPiles(p, [stolen, cat]);
+
+  state.phase = "discard";
+  state.actionTaken = true;
+  state.lastAction = "black_cat";
+  resetSelections();
+  log(`${p.name} used Black Cat to steal ${stolen.name} from ${opp.name}.`);
+  toast(`Stole ${stolen.name}. Now discard to end turn.`);
+  renderAll();
+}
+
+function playSpellAction(){
+  const phaseOk = requireActionPhase(); if (!phaseOk.ok) return toast(phaseOk.why);
+  const p = currentPlayer();
+  // Need a Spell card in hand (selected preferred)
+  let spell = p.hand.find(c => state.selected.hand.has(c.id) && c.subtype==="spell");
+  if (!spell) spell = p.hand.find(c => c.subtype==="spell");
+  if (!spell) return toast("You don’t have a Spell card.");
+
+  // Remove spell from hand and place face-up in front of player as incomplete spell (progress tracked)
+  p.hand = p.hand.filter(c => c.id !== spell.id);
+  const spellObj = { spellCard: spell, have: new Set(), completed:false };
+  p.spells.push(spellObj);
+
+  log(`${p.name} played ${spell.name}.`);
+  toast(`Spell played. Use “Add to existing spell (extra)” to fill it now and later. Then discard to end turn.`);
+  state.phase = "discard";
+  state.actionTaken = true;
+  state.lastAction = "spell";
+  resetSelections();
+  renderAll();
+
+  // Optionally auto-open add-to-spell flow immediately
+  setTimeout(()=> addToSpellFlow(p, spellObj), 50);
+}
+
+function cardNameMatches(c, neededName){
+  // neededName is display names like "Bats" "Unicorn" "Frog Juice" etc
+  return c.name === neededName;
+}
+
+function addToSpellFlow(player, spellObj){
+  if (!spellObj || spellObj.completed) return toast("That spell is already complete.");
+  const needs = spellObj.spellCard.needs || [];
+  if (needs.length === 0) return toast("This spell has no needs? (Check definitions.)");
+
+  // Step 1: take from your hand
+  for (const need of needs){
+    if (spellObj.have.has(need)) continue;
+    const idx = player.hand.findIndex(c => cardNameMatches(c, need));
+    if (idx >= 0){
+      const got = player.hand.splice(idx,1)[0];
+      spellObj.have.add(need);
+      // ingredients go to ingredient pile; power pieces (Frog Juice) to power pile when spell completes
+      // For incomplete, we just track; actual cards are considered "under spell" (out of play)
+      if (!spellObj._cards) spellObj._cards = [];
+      spellObj._cards.push(got);
+    }
+  }
+  // Step 2: take from center
+  for (const need of needs){
+    if (spellObj.have.has(need)) continue;
+    const idx = state.center.findIndex(c => cardNameMatches(c, need));
+    if (idx >= 0){
+      const got = state.center.splice(idx,1)[0];
+      spellObj.have.add(need);
+      if (!spellObj._cards) spellObj._cards = [];
+      spellObj._cards.push(got);
+    }
+  }
+  // Step 3: ask opponent for remaining (prompt)
+  const opp = state.players[state.players.indexOf(player) === 0 ? 1 : 0];
+  for (const need of needs){
+    if (spellObj.have.has(need)) continue;
+    const want = confirm(`Ask ${opp.name} for "${need}"? (They must give it if they have it.)`);
+    if (!want) continue;
+    const idx = opp.hand.findIndex(c => cardNameMatches(c, need));
+    if (idx >= 0){
+      const got = opp.hand.splice(idx,1)[0];
+      spellObj.have.add(need);
+      if (!spellObj._cards) spellObj._cards = [];
+      spellObj._cards.push(got);
+      log(`${player.name} asked ${opp.name} for ${need} and received it for a spell.`);
+    } else {
+      log(`${player.name} asked ${opp.name} for ${need}, but they didn’t have it.`);
+    }
+  }
+
+  // Check completion
+  const complete = needs.every(n => spellObj.have.has(n));
+  if (complete){
+    spellObj.completed = true;
+    // When complete: Ingredient cards into ingredient pile, Power cards (including the Spell card) into power pile
+    const under = spellObj._cards || [];
+    // split by type: Frog Juice is power, others ingredients
+    const ingredients = under.filter(c => c.type === "ingredient");
+    const powers = under.filter(c => c.type === "power"); // e.g. Frog Juice
+    moveToPiles(player, ingredients);
+    moveToPiles(player, powers);
+    moveToPiles(player, [spellObj.spellCard]); // spell card itself to power pile
+    spellObj._cards = []; // cleared
+    log(`${player.name} completed ${spellObj.spellCard.name}!`);
+    toast(`Spell completed! ${spellObj.spellCard.name}`);
+  } else {
+    toast("Added what you could. Spell remains incomplete.");
+  }
+
+  renderAll();
+}
+
+function addToExistingSpell(){
+  const p = currentPlayer();
+  if (p.spells.length === 0) return toast("You have no spells on the table.");
+  const options = p.spells.map((s,i)=> {
+    const needs = s.spellCard.needs || [];
+    const have = [...s.have].length;
+    return `${i+1}. ${s.spellCard.name} (${have}/${needs.length})${s.completed ? " [COMPLETED]" : ""}`;
+  }).join("\n");
+  const pick = prompt(`Choose a spell to add to:\n${options}`);
+  const n = Number(pick);
+  if (!Number.isFinite(n) || n<1 || n>p.spells.length) return toast("Canceled.");
+  const spellObj = p.spells[n-1];
+  addToSpellFlow(p, spellObj);
+}
+
+function useWitchWash(){
+  // Can be used at any time if you have it:
+  // 1) Capture a Witch from center (other center cards stay)
+  // 2) Melt opponent's sweep in progress (pendingSweep)
+  const userIndex = state.turn; // current UI player
+  const me = state.players[userIndex];
+  const washInHand = me.hand.some(c => c.subtype==="witch_wash");
+  if (!washInHand) return toast("You don’t have Witch Wash.");
+
+  // Option: melt a pending sweep if it's by the other player
+  if (state.pendingSweep && state.pendingSweep.byPlayer !== userIndex){
+    const ok = confirm(`Melt ${state.players[state.pendingSweep.byPlayer].name}'s Witch sweep and steal the Witch + center cards?`);
+    if (!ok) return;
+    // resolve sweep as melted, opponent steals
+    resolveSweep(true);
+    return;
+  }
+
+  // Option: capture a Witch in the center
+  const witches = state.center.filter(c => c.subtype==="witch");
+  if (witches.length === 0){
+    toast("No Witch in the center to capture, and no opponent sweep to melt.");
+    return;
+  }
+  const opts = witches.map((c,i)=> `${i+1}. Witch (id ${c.id})`).join("\n");
+  const pick = prompt(`Capture which Witch from center? (Other center cards remain)\n${opts}`);
+  const n = Number(pick);
+  if (!Number.isFinite(n) || n<1 || n>witches.length) return toast("Canceled.");
+  const witch = witches[n-1];
+
+  // remove wash + witch, put both into your power pile
+  const washIdx = me.hand.findIndex(c => c.subtype==="witch_wash");
+  const washCard = me.hand.splice(washIdx,1)[0];
+  state.center = state.center.filter(c => c.id !== witch.id);
+  moveToPiles(me, [witch, washCard]);
+  log(`${me.name} used Witch Wash to capture a Witch from the center.`);
+  toast("Witch captured with Witch Wash.");
+  renderAll();
+}
+
+function passAction(){
+  const phaseOk = requireActionPhase(); if (!phaseOk.ok) return toast(phaseOk.why);
+  state.phase = "discard";
+  state.actionTaken = true;
+  state.lastAction = "pass";
+  resetSelections();
+  log(`${currentPlayer().name} passed.`);
+  toast("Passed. Now discard to end turn.");
+  renderAll();
+}
+
+function discardEndTurn(){
+  if (state.phase !== "discard") return toast("Take an action first (or pass), then discard to end your turn.");
+  const p = currentPlayer();
+  if (p.hand.length === 0){
+    log(`${p.name} had no cards to discard. Turn ends.`);
+    // end turn anyway
+    endTurn();
+    return;
+  }
+  // require one selected hand card to discard, else prompt
+  let discardCard = p.hand.find(c => state.selected.hand.has(c.id));
+  if (!discardCard){
+    // pick via prompt
+    const options = p.hand.map((c,i)=> `${i+1}. ${cardLabel(c)}`).join("\n");
+    const pick = prompt(`Choose 1 card to discard to the center:\n${options}`);
+    const n = Number(pick);
+    if (!Number.isFinite(n) || n<1 || n>p.hand.length) return toast("Canceled.");
+    discardCard = p.hand[n-1];
+  }
+  // remove and put face up to center
+  p.hand = p.hand.filter(c => c.id !== discardCard.id);
+  state.center.push(discardCard);
+
+  log(`${p.name} discarded ${discardCard.name} to the center. Turn ends.`);
+  resetSelections();
+  renderAll();
+
+  // Optional: auto-end if deck empty and both hands empty
+  if (state.deck.length === 0 && state.players[0].hand.length === 0 && state.players[1].hand.length === 0){
+    showScore(true);
+    return;
+  }
+  endTurn();
+}
+
+function cardLabel(c){
+  const parts = [];
+  if (typeof c.value === "number") parts.push(`${c.value}`);
+  parts.push(c.name);
+  if (c.type==="power" && c.subtype && c.subtype!=="frog_juice") parts.push(`(${c.subtype.replaceAll("_"," ")})`);
+  if (c.subtype==="frog_juice") parts.push("(Power, plays like ingredient)");
+  return parts.join(" — ");
+}
+
+function showScore(auto=false){
+  const p1 = state.players[0], p2 = state.players[1];
+
+  const p1Power = p1.powerPile.length;
+  const p2Power = p2.powerPile.length;
+
+  const p1Ing = p1.ingredientPile.length;
+  const p2Ing = p2.ingredientPile.length;
+
+  const maxIng = Math.max(p1Ing, p2Ing);
+  const p1IngPts = (p1Ing === maxIng) ? 2 : 0;
+  const p2IngPts = (p2Ing === maxIng) ? 2 : 0;
+
+  const p1Total = p1Power + p1IngPts;
+  const p2Total = p2Power + p2IngPts;
+
+  let winner = "Tie!";
+  if (p1Total > p2Total) winner = `${p1.name} wins`;
+  if (p2Total > p1Total) winner = `${p2.name} wins`;
+
+  const msg = `
+    <div><strong>Score</strong></div>
+    <div style="margin-top:6px;">
+      ${p1.name}: Power ${p1Power} + Ingredients bonus ${p1IngPts} = <strong>${p1Total}</strong><br/>
+      ${p2.name}: Power ${p2Power} + Ingredients bonus ${p2IngPts} = <strong>${p2Total}</strong>
+    </div>
+    <div style="margin-top:6px;"><strong>${winner}</strong></div>
+  `;
+  toast(msg);
+  log(`Scoring: P1 ${p1Total} (Power ${p1Power}, Ing bonus ${p1IngPts}); P2 ${p2Total} (Power ${p2Power}, Ing bonus ${p2IngPts}). ${winner}.`);
+  if (!auto) alert(stripHtml(msg));
+}
+
+function stripHtml(html){
+  const div = document.createElement("div");
+  div.innerHTML = html;
+  return div.textContent || div.innerText || "";
+}
+
+/** ======= Rendering ======= */
+function renderAll(){
+  renderTopline();
+  renderCenter();
+  renderHand();
+  renderSidebar();
+  renderButtons();
+}
+
+function renderTopline(){
+  const p = currentPlayer();
+  const opp = otherPlayer();
+  const el = document.getElementById("topline");
+  el.innerHTML = `
+    <span class="pill"><strong>Turn:</strong> ${p.name}</span>
+    <span class="pill"><strong>Dealer:</strong> ${state.players[state.dealer].name}</span>
+    <span class="pill"><strong>Phase:</strong> ${state.phase.toUpperCase()}</span>
+    <span class="pill"><strong>Opponent:</strong> ${opp.name}</span>
+  `;
+  document.getElementById("phasePill").textContent =
+    (state.phase === "action")
+      ? "Pick ONE action, then you may add to spells (extra), then discard."
+      : "Discard 1 card to center to end turn.";
+  document.getElementById("turnHint").textContent =
+    state.phase === "action"
+      ? "Action phase: capture / witch / spell / black cat / pass."
+      : "Discard phase: discard 1 to center (even if you passed).";
+}
+
+function renderCenter(){
+  const el = document.getElementById("centerCards");
+  el.innerHTML = "";
+  for (const c of state.center){
+    el.appendChild(cardNode(c, "center"));
+  }
+  document.getElementById("drawCount").textContent = `${state.deck.length}`;
+  document.getElementById("centerCount").textContent = `${state.center.length}`;
+
+  const hint = [];
+  if (state.pendingSweep){
+    hint.push(`⚠ Sweep pending by ${state.players[state.pendingS]()
